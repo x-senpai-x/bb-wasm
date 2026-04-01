@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Barretenberg WASM Prover</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+      body {
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        background: #0d0d0f;
+        color: #e2e8f0;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 48px 24px;
+        gap: 32px;
+      }
+
+      header {
+        text-align: center;
+      }
+
+      header h1 {
+        font-size: 2rem;
+        font-weight: 700;
+        background: linear-gradient(135deg, #7c3aed, #2563eb);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        margin-bottom: 8px;
+      }
+
+      header p {
+        color: #64748b;
+        font-size: 0.9rem;
+      }
+
+      .card {
+        background: #18181b;
+        border: 1px solid #27272a;
+        border-radius: 12px;
+        padding: 24px;
+        width: 100%;
+        max-width: 760px;
+      }
+
+      .card h2 {
+        font-size: 1rem;
+        font-weight: 600;
+        color: #94a3b8;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        margin-bottom: 16px;
+      }
+
+      .config-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      label {
+        font-size: 0.8rem;
+        color: #94a3b8;
+      }
+
+      input[type="text"] {
+        background: #09090b;
+        border: 1px solid #3f3f46;
+        border-radius: 8px;
+        padding: 8px 12px;
+        color: #e2e8f0;
+        font-size: 0.875rem;
+        font-family: 'Fira Code', monospace;
+        outline: none;
+        transition: border-color 0.2s;
+      }
+
+      input[type="text"]:focus {
+        border-color: #7c3aed;
+      }
+
+      select {
+        background: #09090b;
+        border: 1px solid #3f3f46;
+        border-radius: 8px;
+        padding: 8px 12px;
+        color: #e2e8f0;
+        font-size: 0.875rem;
+        outline: none;
+        cursor: pointer;
+        transition: border-color 0.2s;
+      }
+
+      select:focus {
+        border-color: #7c3aed;
+      }
+
+      .actions {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      button {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 20px;
+        border: none;
+        border-radius: 8px;
+        font-size: 0.875rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: opacity 0.2s, transform 0.1s;
+      }
+
+      button:active { transform: scale(0.97); }
+      button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+      #btn-prove {
+        background: linear-gradient(135deg, #7c3aed, #2563eb);
+        color: #fff;
+      }
+
+      #btn-verify {
+        background: #22c55e;
+        color: #fff;
+      }
+
+      #btn-clear {
+        background: #27272a;
+        color: #94a3b8;
+        margin-left: auto;
+      }
+
+      .status-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        background: #09090b;
+        border-radius: 8px;
+        margin-bottom: 16px;
+        min-height: 42px;
+      }
+
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #3f3f46;
+        flex-shrink: 0;
+        transition: background 0.3s;
+      }
+
+      .dot.idle    { background: #3f3f46; }
+      .dot.working { background: #f59e0b; animation: pulse 1s infinite; }
+      .dot.success { background: #22c55e; }
+      .dot.error   { background: #ef4444; }
+
+      @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50%       { opacity: 0.3; }
+      }
+
+      #status-text {
+        font-size: 0.875rem;
+        color: #94a3b8;
+      }
+
+      #log {
+        background: #09090b;
+        border: 1px solid #27272a;
+        border-radius: 8px;
+        padding: 16px;
+        font-family: 'Fira Code', 'Cascadia Code', monospace;
+        font-size: 0.78rem;
+        line-height: 1.7;
+        color: #a1a1aa;
+        min-height: 220px;
+        max-height: 420px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+
+      .log-info    { color: #60a5fa; }
+      .log-success { color: #4ade80; }
+      .log-error   { color: #f87171; }
+      .log-dim     { color: #52525b; }
+
+      .hidden { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Barretenberg WASM Prover</h1>
+      <p>UltraHonk proof generation &amp; verification in the browser</p>
+    </header>
+
+    <div class="card">
+      <h2>Configuration</h2>
+      <div class="config-grid">
+        <!-- Row 1: circuit path + witness source toggle -->
+        <div class="field">
+          <label for="circuit-path">Circuit JSON path</label>
+          <input id="circuit-path" type="text" value="/circuits/program.json" />
+        </div>
+        <div class="field">
+          <label for="witness-source">Witness source</label>
+          <select id="witness-source" onchange="
+            var gen = this.value === 'generate';
+            document.getElementById('field-witness-path').classList.toggle('hidden', gen);
+            document.getElementById('field-inputs-path').classList.toggle('hidden', !gen);
+          ">
+            <option value="file">Pre-generated (.gz file)</option>
+            <option value="generate">Generate from inputs (noir_js)</option>
+          </select>
+        </div>
+
+        <!-- Row 2: conditional — witness file OR inputs JSON -->
+        <div class="field" id="field-witness-path">
+          <label for="witness-path">Witness (.gz) path</label>
+          <input id="witness-path" type="text" value="/circuits/program.gz" />
+        </div>
+        <div class="field hidden" id="field-inputs-path">
+          <label for="inputs-path">Inputs JSON path</label>
+          <input id="inputs-path" type="text" value="/circuits/inputs.json" />
+        </div>
+
+        <!-- Row 3: verifier target + threads -->
+        <div class="field">
+          <label for="verifier-target">Verifier target</label>
+          <select id="verifier-target">
+            <option value="poseidon" selected>poseidon (default — Noir recursive)</option>
+            <option value="keccak">keccak (EVM on-chain, no ZK)</option>
+            <option value="keccakZK">keccakZK (EVM on-chain + ZK)</option>
+            <option value="starknet">starknet (Garaga/Starknet)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="threads">Worker threads</label>
+          <input id="threads" type="text" />
+          <script>document.getElementById('threads').value = navigator.hardwareConcurrency || 1;</script>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="btn-prove">Generate Proof</button>
+        <button id="btn-verify" disabled>Verify Proof</button>
+        <button id="btn-clear">Clear log</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Output</h2>
+      <div class="status-bar">
+        <div class="dot idle" id="status-dot"></div>
+        <span id="status-text">Ready — configure paths and click Generate Proof.</span>
+      </div>
+      <div id="log"></div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
